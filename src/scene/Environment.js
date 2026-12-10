@@ -202,71 +202,129 @@ function artCanvas(kind) {
     return c;
 }
 
+// نجمة ثمانية (زخرفة إسلامية)
+function plaqueStar(g, x, y, R, r, fill) {
+    g.beginPath();
+    for (let i = 0; i < 16; i++) {
+        const a = (Math.PI / 8) * i - Math.PI / 2, rad = i % 2 === 0 ? R : r;
+        const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+        i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+    }
+    g.closePath(); g.fillStyle = fill; g.fill();
+}
+
+// زخرفة زاوية (أرابيسك بسيط): أقواس متداخلة + نجمة
+function plaqueCorner(g, x, y, sx, sy, gold) {
+    g.save();
+    g.translate(x, y); g.scale(sx, sy);
+    g.strokeStyle = gold; g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 0, 70, 0, Math.PI / 2); g.stroke();
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, 52, 0, Math.PI / 2); g.stroke();
+    g.beginPath(); g.arc(0, 0, 34, 0, Math.PI / 2); g.stroke();
+    // أوراق صغيرة على القوس
+    [0.25, 0.8, 1.35].forEach(a => {
+        g.beginPath(); g.ellipse(Math.cos(a) * 61, Math.sin(a) * 61, 9, 4, a + Math.PI / 2, 0, Math.PI * 2);
+        g.fillStyle = gold; g.fill();
+    });
+    plaqueStar(g, 0, 0, 22, 10, gold);
+    g.restore();
+}
+
 function drawPlaque(c) {
     const W = c.width, H = c.height, g = c.getContext('2d');
     g.clearRect(0, 0, W, H);
 
-    // خلفية زمردية مع إضاءة مركزية
+    // خلفية زمردية
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#0d3326'); bg.addColorStop(0.5, '#1c5a43'); bg.addColorStop(1, '#0b2b20');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+    // شبكة معينات خفيفة (نقش)
+    g.save();
+    g.strokeStyle = 'rgba(232,185,76,0.07)'; g.lineWidth = 1.5;
+    for (let i = -10; i < 30; i++) {
+        g.beginPath(); g.moveTo(i * 48, 0); g.lineTo(i * 48 + H, H); g.stroke();
+        g.beginPath(); g.moveTo(i * 48, H); g.lineTo(i * 48 + H, 0); g.stroke();
+    }
+    g.restore();
+
+    // إضاءة مركزية
     const spot = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.55);
-    spot.addColorStop(0, 'rgba(255,230,150,0.18)'); spot.addColorStop(1, 'rgba(0,0,0,0.35)');
+    spot.addColorStop(0, 'rgba(255,230,150,0.20)'); spot.addColorStop(1, 'rgba(0,0,0,0.38)');
     g.fillStyle = spot; g.fillRect(0, 0, W, H);
 
-    // إطار ذهبي مزدوج + زخارف الزوايا
+    // إطار ذهبي مزدوج
     const gold = g.createLinearGradient(0, 0, W, H);
     gold.addColorStop(0, '#f7e29a'); gold.addColorStop(0.5, '#c8962f'); gold.addColorStop(1, '#f1d37c');
-    g.strokeStyle = gold; g.lineWidth = 10; g.strokeRect(16, 16, W - 32, H - 32);
-    g.lineWidth = 3; g.strokeRect(36, 36, W - 72, H - 72);
-    g.fillStyle = gold;
-    [[36, 36], [W - 36, 36], [36, H - 36], [W - 36, H - 36]].forEach(([x, y]) => {
-        g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
-    });
+    g.strokeStyle = gold; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28);
+    g.lineWidth = 3; g.strokeRect(32, 32, W - 64, H - 64);
+
+    // زخارف الزوايا
+    plaqueCorner(g, 32, 32, 1, 1, gold);
+    plaqueCorner(g, W - 32, 32, -1, 1, gold);
+    plaqueCorner(g, 32, H - 32, 1, -1, gold);
+    plaqueCorner(g, W - 32, H - 32, -1, -1, gold);
 
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
 
-    // سطر علوي صغير
-    g.fillStyle = 'rgba(243,226,179,0.85)';
-    g.font = 'bold 34px "Amiri", "Traditional Arabic", serif';
-    g.fillText('✦  لعبة بلياردو 8-Ball  ✦', W / 2, 78);
+    // سطر علوي
+    g.fillStyle = 'rgba(243,226,179,0.9)';
+    g.font = 'bold 25px "Amiri", "Traditional Arabic", serif';
+    g.fillText('✦  لعبة بلياردو 8-Ball  ✦', W / 2, 66);
 
-    // سطر الإهداء
+    // سطر الإهداء بالعربي
     g.fillStyle = '#f6e7bb';
-    g.font = 'bold 56px "Amiri", "Traditional Arabic", serif';
-    g.fillText('تم تطوير هذه اللعبة بواسطة', W / 2, 150);
+    g.font = 'bold 38px "Amiri", "Traditional Arabic", serif';
+    g.fillText('تم تطوير هذه اللعبة بواسطة', W / 2, 122);
 
-    // الاسم بخط مخطوطة بتدرّج ذهبي ولمعان
-    const ng = g.createLinearGradient(0, 185, 0, 275);
+    // الاسم بالعربي: خط مخطوطة + تدرّج ذهبي + لمعان
+    const ng = g.createLinearGradient(0, 150, 0, 235);
     ng.addColorStop(0, '#fff3b8'); ng.addColorStop(0.5, '#e8b94c'); ng.addColorStop(1, '#a8761c');
     g.save();
-    g.shadowColor = 'rgba(255,200,80,0.55)'; g.shadowBlur = 22;
+    g.shadowColor = 'rgba(255,200,80,0.6)'; g.shadowBlur = 22;
     g.fillStyle = ng;
-    g.font = 'bold 118px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif';
-    g.fillText('زيد شيخ اكريم', W / 2, 232);
+    g.font = 'bold 72px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif';
+    g.fillText('زيد شيخ اكريم', W / 2, 192);
     g.restore();
 
-    // فاصل زخرفي
+    // فاصل زخرفي (خطان + نجمة بالمنتصف)
     g.strokeStyle = gold; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(W / 2 - 300, 296); g.lineTo(W / 2 - 24, 296); g.moveTo(W / 2 + 24, 296); g.lineTo(W / 2 + 300, 296); g.stroke();
-    g.fillStyle = gold; g.beginPath(); g.arc(W / 2, 296, 7, 0, Math.PI * 2); g.fill();
+    g.beginPath();
+    g.moveTo(W / 2 - 320, 252); g.lineTo(W / 2 - 34, 252);
+    g.moveTo(W / 2 + 34, 252);  g.lineTo(W / 2 + 320, 252);
+    g.stroke();
+    plaqueStar(g, W / 2, 252, 16, 7, gold);
+    [-340, 340].forEach(dx => plaqueStar(g, W / 2 + dx, 252, 7, 3, gold));
 
-    // سطر إنكليزي
+    // الإنكليزي
     g.direction = 'ltr';
     g.fillStyle = 'rgba(243,226,179,0.9)';
-    g.font = 'italic 32px Georgia, serif';
-    g.fillText('Developed by Zaid Sheikh Akreem', W / 2, 335);
+    g.font = '500 20px "Cinzel", Georgia, serif';
+    if ('letterSpacing' in g) g.letterSpacing = '6px';
+    g.fillText('DEVELOPED BY', W / 2, 282);
+
+    g.save();
+    g.shadowColor = 'rgba(255,200,80,0.5)'; g.shadowBlur = 14;
+    g.fillStyle = ng;
+    g.font = '700 38px "Cinzel Decorative", "Cinzel", Georgia, serif';
+    if ('letterSpacing' in g) g.letterSpacing = '3px';
+    g.fillText('ZAID SHEIKH AKRIM', W / 2, 322);
+    g.restore();
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
 }
 
 function plaqueTexture() {
     const c = makeCanvas(1024, 384);
     drawPlaque(c);
     const tex = canvasTex(c);
-    // أعد الرسم بعد تحميل الخطوط العربية (Google Fonts)
+    // أعد الرسم بعد تحميل الخطوط (Google Fonts)
     if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
         Promise.all([
-            document.fonts.load('bold 118px "Aref Ruqaa"', 'زيد'),
-            document.fonts.load('bold 56px "Amiri"', 'تم'),
+            document.fonts.load('bold 98px "Aref Ruqaa"', 'زيد'),
+            document.fonts.load('bold 50px "Amiri"', 'تم'),
+            document.fonts.load('700 38px "Cinzel Decorative"', 'ZAID'),
+            document.fonts.load('500 20px "Cinzel"', 'DEVELOPED'),
         ]).then(() => { drawPlaque(c); tex.needsUpdate = true; }).catch(() => {});
     }
     return tex;
@@ -485,7 +543,7 @@ export class Environment {
                 map: plaqueTex, roughness: 0.45, metalness: 0.15,
                 emissive: 0xffffff, emissiveMap: plaqueTex, emissiveIntensity: 0.22   // تبقى مقروءة بإضاءة خافتة
             }));
-        plaque.position.set(0, 4.7, z);
+        plaque.position.set(0, 4.7, z + 0.06);   // قدّام الإطار الخشبي (كان وراه فبيطلع أسود)
         this.root.add(plaque);
         box(7.5, 3.0, 0.1, new THREE.MeshStandardMaterial({ color: 0x1c0f07, roughness: 0.4 }), 0, 4.7, z - 0.03, this.root);
 
