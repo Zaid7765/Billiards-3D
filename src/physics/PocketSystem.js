@@ -23,7 +23,7 @@ export class PocketSystem {
                     targetPocket: p.clone(),
                     startPos:     ball.mesh.position.clone(),
                     startTime:    0,
-                    duration:     0.6
+                    duration:     0.45
                 });
             }
         });
@@ -35,8 +35,9 @@ export class PocketSystem {
         this.fallingBalls.forEach((data, ball) => {
             data.startTime += dt;
             const t      = Math.min(data.startTime / data.duration, 1.0);
-            const newPos = data.startPos.clone().lerp(data.targetPocket, t);
-            newPos.y    -= (t * t) * 0.5;
+            const e      = 1 - (1 - t) * (1 - t);                       // تتجه لمركز الجيب بسرعة
+            const newPos = data.startPos.clone().lerp(data.targetPocket, e);
+            newPos.y    -= (t * t) * 0.24;                              // تنزل داخل الكيس الجلدي
             ball.mesh.position.copy(newPos);
             ball.velocity.set(0, 0, 0);
 
