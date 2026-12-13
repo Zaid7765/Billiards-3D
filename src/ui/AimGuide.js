@@ -9,7 +9,7 @@ import * as THREE from 'three';
  *  - إذا ما في كرة بالطريق: الخط يوصل للحاجز ويرتد
  *  الحلقة بتصير حمراء إذا الكرة المستهدفة تعتبر خطأ (كرة الخصم / السوداء بدري).
  */
-const Y = 0.6445;   // فوق قماش الطاولة بقليل
+const Y = 0.6135;   // فوق قماش الطاولة بقليل
 
 export class AimGuide {
     constructor(scene, ballManager, cueController) {
@@ -28,7 +28,7 @@ export class AimGuide {
         this.group.visible = false;
         scene.add(this.group);
 
-        const mat = (opacity, color = 0xffffff) => new THREE.MeshBasicMaterial({
+        const mat = (opacity, color = 0x000000) => new THREE.MeshBasicMaterial({
             color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
             polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
         });
@@ -49,10 +49,10 @@ export class AimGuide {
             return m;
         };
 
-        this.cueLine    = strip(0.9);
-        this.objLine    = strip(0.6);
-        this.deflLine   = strip(0.45);
-        this.bounceLine = strip(0.4);
+        this.cueLine    = strip(0.95);
+        this.objLine    = strip(0.85);
+        this.deflLine   = strip(0.7);
+        this.bounceLine = strip(0.6);
 
         this.ghostRing  = ring(this.R - 0.012, this.R, 0.95);
         this.ghostFill  = new THREE.Mesh(new THREE.CircleGeometry(this.R, 48), mat(0.14));
@@ -116,7 +116,7 @@ export class AimGuide {
     // ---------------- التحديث كل فريم ----------------
     update() {
         const cb = this.cueBall;
-        if (!this.cue.isAiming() || cb.velocity.length() > 0.05 || cb.inPocket) {
+        if (!this.cue.isAiming() || this.cue.humanLocked || cb.velocity.length() > 0.05 || cb.inPocket) {
             this.hide();
             return;
         }
@@ -140,24 +140,24 @@ export class AimGuide {
             const nl = Math.hypot(nx, nz) || 1;
             nx /= nl; nz /= nl;                                                 // اتجاه الكرة المستهدفة
 
-            this._setStrip(this.cueLine, o.x, o.z, G.x, G.z, 0.014);
+            this._setStrip(this.cueLine, o.x, o.z, G.x, G.z, 0.024);
             this._place(this.ghostRing, G.x, G.z);
             this._place(this.ghostFill, G.x, G.z, -0.0002);
 
             // حلقة حول الكرة المستهدفة (حمراء إذا ضربها = خطأ)
             this._place(this.targetRing, T.x, T.z);
             const legal = this.isLegalTarget ? this.isLegalTarget(ballHit.ball) : true;
-            this.targetRing.material.color.setHex(legal ? 0xffffff : 0xff4444);
-            this.ghostRing.material.color.setHex(legal ? 0xffffff : 0xff6666);
+            this.targetRing.material.color.setHex(legal ? 0x000000 : 0xff2222);
+            this.ghostRing.material.color.setHex(legal ? 0x000000 : 0xff4444);
 
             // مسار الكرة المستهدفة بعد الضربة
             const od   = { x: nx, z: nz };
             const oo   = { x: T.x, z: T.z };
             const nextBall = this._castBalls(oo, od, [cb, ballHit.ball], 2 * R);
             const nextRail = this._castRail(oo, od);
-            let objLen = Math.min(nextRail.t, 2.2);
+            let objLen = Math.min(nextRail.t, 6);
             if (nextBall) objLen = Math.min(objLen, nextBall.t);
-            this._setStrip(this.objLine, oo.x, oo.z, oo.x + od.x * objLen, oo.z + od.z * objLen, 0.012);
+            this._setStrip(this.objLine, oo.x, oo.z, oo.x + od.x * objLen, oo.z + od.z * objLen, 0.02);
 
             // انحراف البيضاء بعد الاصطدام (المماس)
             const dot = d.x * nx + d.z * nz;
@@ -166,25 +166,25 @@ export class AimGuide {
             if (m > 0.08) {
                 tx /= m; tz /= m;
                 const dr = this._castRail(G, { x: tx, z: tz });
-                const len = Math.min(0.25 + 0.65 * m, dr.t);
-                this._setStrip(this.deflLine, G.x, G.z, G.x + tx * len, G.z + tz * len, 0.01);
+                const len = Math.min(0.9 + 1.6 * m, dr.t);
+                this._setStrip(this.deflLine, G.x, G.z, G.x + tx * len, G.z + tz * len, 0.016);
             }
         } else {
             // ---------- ما في كرة: الخط للحاجز ثم يرتد ----------
             const Q = { x: o.x + d.x * rail.t, z: o.z + d.z * rail.t };
-            this._setStrip(this.cueLine, o.x, o.z, Q.x, Q.z, 0.014);
+            this._setStrip(this.cueLine, o.x, o.z, Q.x, Q.z, 0.024);
             this._place(this.ghostRing, Q.x, Q.z);
             this._place(this.ghostFill, Q.x, Q.z, -0.0002);
-            this.ghostRing.material.color.setHex(0xffffff);
+            this.ghostRing.material.color.setHex(0x000000);
 
             const rd = rail.axis === 'x' ? { x: -d.x, z: d.z } : { x: d.x, z: -d.z };
             const eps = 0.002;
             const Q2 = { x: Q.x + rd.x * eps, z: Q.z + rd.z * eps };
             const rb = this._castBalls(Q, rd, [cb], 2 * R);
             const rr = this._castRail(Q2, rd);
-            let bl = Math.min(0.9, rr.t);
+            let bl = Math.min(2.6, rr.t);
             if (rb) bl = Math.min(bl, rb.t);
-            this._setStrip(this.bounceLine, Q.x, Q.z, Q.x + rd.x * bl, Q.z + rd.z * bl, 0.01);
+            this._setStrip(this.bounceLine, Q.x, Q.z, Q.x + rd.x * bl, Q.z + rd.z * bl, 0.016);
         }
     }
 }

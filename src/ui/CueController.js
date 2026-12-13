@@ -17,6 +17,7 @@ export class CueController {
 
         // يتحكم فيها GameManager: false = ممنوع الضرب (دور الخصم / الكرات تتحرك / وضع الكرة)
         this.enabled = false;
+        this.humanLocked = false;     // true = دور الروبوت: تجاهل الكيبورد
         this.MIN_POWER = 0.05;
         this.onShot = null;
 
@@ -78,7 +79,7 @@ export class CueController {
             if (e.code !== 'Space') return;
             if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;   // لا نمنع كتابة المسافة بحقول الأسماء
             e.preventDefault();
-            if (e.repeat) return;
+            if (e.repeat || this.humanLocked) return;
             if (this.enabled && !this.cueBall.inPocket) this.isCharging = true;
         });
 
@@ -86,7 +87,7 @@ export class CueController {
             if (e.code !== 'Space') return;
             if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
             e.preventDefault();   // يمنع المسطرة من الضغط على زر عليه تركيز
-            if (this.isCharging) this.executeShot();
+            if (this.isCharging && !this.humanLocked) this.executeShot();
         });
 
         // إذا انسحب التركيز من النافذة أثناء الشحن، ألغِ الشحن بدل ما تعلق العصا
@@ -154,7 +155,7 @@ export class CueController {
             this.cueStickGroup.position.y = -tipDist * Math.sin(this.CUE_TILT);
         }
 
-        if (!this.isCharging) {
+        if (!this.isCharging && !this.humanLocked) {
             const angleSpeed = this.keys['ShiftLeft'] || this.keys['ShiftRight'] ? 0.005 : 0.02;
             if (this.keys['ArrowLeft']) this.cueAngle += angleSpeed;
             if (this.keys['ArrowRight']) this.cueAngle -= angleSpeed;

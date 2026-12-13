@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { evaluateShot } from './Rules.js';
 import { GameUI } from './GameUI.js';
+import { BotPlayer, BOT_LEVELS } from './BotPlayer.js';
 import { HEAD_STRING_X, FOOT_SPOT_X } from '../scene/table/Table.js';
 
 const GROUP_NAME = { solid: 'المصمتة (1-7)', stripe: 'المخططة (9-15)' };
@@ -30,6 +31,11 @@ export class GameManager {
         this.shot      = null;
         this.placeMinX = -AREA_X;
         this.placeValid = false;
+
+        // وضع اللعب: 'pvp' لاعبين | 'bot' ضد الروبوت (اللاعب 2 = الروبوت)
+        this.mode     = 'pvp';
+        this.botLevel = 'medium';
+        this.bot      = null;
 
         this._mouse   = new THREE.Vector2(0, 0);
         this._hasMouse = false;
@@ -77,6 +83,7 @@ export class GameManager {
         // تأكيد وضع الكرة: Enter
         window.addEventListener('keydown', (e) => {
             if (e.target.tagName === 'INPUT') return;
+            if (this.isBotTurn()) return;          // دور الروبوت: ما بنقبل تحكم من الكيبورد
             if (e.code === 'Enter') {
                 if (this.phase === 'placing') {
                     this._confirmPlacement();
@@ -95,10 +102,32 @@ export class GameManager {
     // ------------------------------------------------------------------
     setNames(names) {
         this.players[0].name = names[0];
-        this.players[1].name = names[1];
+        this.players[1].name = this.mode === 'bot' ? this.botName() : names[1];
     }
 
-    startMatch(names) {
+    botName() {
+        return `🤖 الروبوت (${BOT_LEVELS[this.botLevel].label})`;
+    }
+
+    /** يضبط وضع اللعب: mode = 'pvp' | 'bot' ، level = easy | medium | hard */
+    setMode(mode, level = this.botLevel) {
+        this.mode = mode;
+        this.botLevel = BOT_LEVELS[level] ? level : 'medium';
+        if (mode === 'bot') {
+            if (!this.bot) this.bot = new BotPlayer(this, this.botLevel);
+            this.bot.setLevel(this.botLevel);
+            this.players[1].name = this.botName();
+        } else if (this.bot) {
+            this.bot.cancel();
+        }
+    }
+
+    isBotTurn() {
+        return this.mode === 'bot' && this.current === 1 && this.phase !== 'menu' && this.phase !== 'gameover';
+    }
+
+    startMatch(names, opts = {}) {
+        this.setMode(opts.mode || 'pvp', opts.level || this.botLevel);
         this.setNames(names);
         this.players.forEach(p => (p.wins = 0));
         this.breaker = 0;
@@ -108,6 +137,7 @@ export class GameManager {
     /** resetBreaker=true: يبدأ نفس الكاسر (استخدام عند إلغاء الجولة)، وإلا يتبادل الكسر */
     newRound(keepBreaker = false) {
         if (!keepBreaker) this.breaker = 1 - this.breaker;
+        if (this.bot) this.bot.cancel();
 
         this.physics.pockets.fallingBalls.clear();
         this.ballManager.resetAllBalls();
@@ -170,7 +200,7 @@ export class GameManager {
 
     _updatePlacement() {
         const cb = this.cueBall;
-        if (this._hasMouse) {
+        if (this._hasMouse && !this.isBotTurn()) {
             this._ray.setFromCamera(this._mouse, this.camera);
             if (this._ray.ray.intersectPlane(this._plane, this._hit)) {
                 const x = Math.min(AREA_X, Math.max(this.placeMinX, this._hit.x));
@@ -259,6 +289,9 @@ export class GameManager {
         const now = performance.now();
         const dt = Math.min((now - this._last) / 1000, 0.05);
         this._last = now;
+
+        this.cue.humanLocked = this.isBotTurn();
+        if (this.mode === 'bot' && this.bot) this.bot.update(dt);
 
         if (this.phase === 'placing') this._updatePlacement();
         else if (this.phase === 'rolling') this._updateRolling(dt);

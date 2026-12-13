@@ -98,12 +98,24 @@ const CSS = `
 .bg-result-box b { display: block; color: #fff; font-size: 14px; margin-bottom: 4px; }
 .bg-result-box .bg-tray { background: transparent; border: none; padding: 0; }
 .bg-score-line { text-align: center; margin-top: 14px; font-size: 20px; font-weight: 800; color: #ffd24d; }
+
+/* ---------- اختيار الوضع والمستوى ---------- */
+.bg-modes, .bg-levels { display: flex; gap: 8px; margin: 10px 0; }
+.bg-mode, .bg-level { flex: 1; padding: 11px 6px; border-radius: 12px; border: 1px solid #555; background: #0d0d11; color: #ccc;
+                      font-size: 15px; font-weight: 700; cursor: pointer; transition: all .2s; }
+.bg-mode:hover, .bg-level:hover { border-color: #ffd24d; color: #fff; }
+.bg-mode.active, .bg-level.active { background: linear-gradient(180deg,#ffe066,#cc9900); color: #1a1a00; border-color: #ffd24d;
+                      box-shadow: 0 0 14px rgba(255,200,0,.3); }
+.bg-levels-label { font-size: 12px; color: #aaa; margin-top: 6px; }
+.bg-level-desc { text-align: center; font-size: 12.5px; color: #9aa; min-height: 18px; margin-bottom: 4px; }
 `;
 
 export class GameUI {
     constructor(game) {
         this.game = game;
         this._toastTimer = null;
+        this._startState = { mode: 'pvp', level: 'medium' };
+        this._roundState = { mode: 'pvp', level: 'medium' };
         this._injectCSS();
         this._buildHUD();
         this._buildTools();
@@ -181,16 +193,59 @@ export class GameUI {
         this.powerVal.textContent = pct + '%';
     }
 
+    // ---------- اختيار الوضع (لاعبين / روبوت) + مستوى الروبوت ----------
+    _wireModes(root, state) {
+        const f2 = root.querySelector('.bg-f2');
+        const lv = root.querySelector('.bg-levels-wrap');
+        const desc = root.querySelector('.bg-level-desc');
+        const info = {
+            easy:   'روبوت مبتدئ: بيصوّب بشكل مو دقيق وبيغلط كتير',
+            medium: 'روبوت متوسط: بيسقط كرات بس بيضيع أحياناً',
+            hard:   'روبوت محترف: بيسقط كرات كتير ونادراً بيضيع شي بسيط'
+        };
+        const refresh = () => {
+            root.querySelectorAll('.bg-mode').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+            root.querySelectorAll('.bg-level').forEach(b => b.classList.toggle('active', b.dataset.level === state.level));
+            lv.style.display = state.mode === 'bot' ? 'block' : 'none';
+            if (f2) f2.style.display = state.mode === 'bot' ? 'none' : 'block';
+            desc.textContent = info[state.level];
+        };
+        root.querySelectorAll('.bg-mode').forEach(b => {
+            b.tabIndex = -1;
+            b.onclick = () => { state.mode = b.dataset.mode; refresh(); };
+        });
+        root.querySelectorAll('.bg-level').forEach(b => {
+            b.tabIndex = -1;
+            b.onclick = () => { state.level = b.dataset.level; refresh(); };
+        });
+        refresh();
+        return refresh;
+    }
+
     // ---------- شاشة البداية ----------
     _buildStart() {
         this.start = this._el(`<div class="bg-overlay bg-ui show"><div class="bg-modal">
             <h1>🎱 بلياردو 8-Ball</h1>
-            <div class="bg-sub">مباراة نظامية بين لاعبين على نفس الجهاز</div>
+            <div class="bg-sub">العب ضد صديقك على نفس الجهاز أو ضد الروبوت</div>
+            <div class="bg-modes">
+                <button class="bg-mode" data-mode="pvp">👥 لاعبين</button>
+                <button class="bg-mode" data-mode="bot">🤖 ضد الروبوت</button>
+            </div>
+            <div class="bg-levels-wrap" style="display:none">
+                <div class="bg-levels-label">مستوى الروبوت</div>
+                <div class="bg-levels">
+                    <button class="bg-level" data-level="easy">🟢 سهل</button>
+                    <button class="bg-level" data-level="medium">🟡 وسط</button>
+                    <button class="bg-level" data-level="hard">🔴 صعب</button>
+                </div>
+                <div class="bg-level-desc"></div>
+            </div>
             <div class="bg-field"><label>اسم اللاعب الأول (يكسر أولاً)</label><input id="bg-n1" maxlength="14" value="اللاعب 1"></div>
-            <div class="bg-field"><label>اسم اللاعب الثاني</label><input id="bg-n2" maxlength="14" value="اللاعب 2"></div>
+            <div class="bg-field bg-f2"><label>اسم اللاعب الثاني</label><input id="bg-n2" maxlength="14" value="اللاعب 2"></div>
             <button class="bg-primary" id="bg-go">ابدأ المباراة</button>
             <button class="bg-secondary" id="bg-start-rules">📖 اقرأ القوانين</button>
         </div></div>`);
+        this._wireModes(this.start, this._startState);
         this.start.querySelectorAll('input').forEach(inp => {
             inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.start.querySelector('#bg-go').click(); });
         });
@@ -200,7 +255,7 @@ export class GameUI {
             const n2 = this.start.querySelector('#bg-n2').value.trim() || 'اللاعب 2';
             this.start.classList.remove('show');
             this.hud.style.display = 'flex';
-            this.game.startMatch([n1, n2]);
+            this.game.startMatch([n1, n2], { mode: this._startState.mode, level: this._startState.level });
         };
         this.start.querySelector('#bg-start-rules').onclick = () => this.rules.classList.add('show');
     }
@@ -236,6 +291,13 @@ export class GameUI {
                 <li><b>تخسر فوراً</b> إذا أسقطت السوداء قبل ما تنهي كراتك.</li>
                 <li>تخسر إذا أسقطت السوداء مع خطأ (مثل سقوط البيضاء معها).</li>
                 <li>إسقاط آخر كرة من مجموعتك والسوداء بنفس الضربة = خسارة.</li>
+            </ul>
+            <h2>🤖 اللعب ضد الروبوت</h2>
+            <ul>
+                <li><b>سهل 🟢:</b> بيصوّب بشكل مو دقيق، بيغلط كتير وأحياناً بيرتكب أخطاء.</li>
+                <li><b>وسط 🟡:</b> بيسقط كرات بس بيضيع أحياناً.</li>
+                <li><b>صعب 🔴:</b> بيسقط كرات كتير، ونادراً بيضيع شي بسيط.</li>
+                <li>الروبوت بيلعب لحاله بنفس القوانين (بيفكر، بيصوّب، بيشحن، وبيضرب)، وفيك تغيّر المستوى من «جولة جديدة».</li>
             </ul>
             <h2>🎮 التحكم</h2>
             <ul>
@@ -274,8 +336,21 @@ export class GameUI {
         this.round = this._el(`<div class="bg-overlay bg-ui" style="z-index:5500"><div class="bg-modal">
             <h1>🔄 جولة جديدة</h1>
             <div class="bg-sub bg-round-note"></div>
+            <div class="bg-modes">
+                <button class="bg-mode" data-mode="pvp">👥 لاعبين</button>
+                <button class="bg-mode" data-mode="bot">🤖 ضد الروبوت</button>
+            </div>
+            <div class="bg-levels-wrap" style="display:none">
+                <div class="bg-levels-label">مستوى الروبوت</div>
+                <div class="bg-levels">
+                    <button class="bg-level" data-level="easy">🟢 سهل</button>
+                    <button class="bg-level" data-level="medium">🟡 وسط</button>
+                    <button class="bg-level" data-level="hard">🔴 صعب</button>
+                </div>
+                <div class="bg-level-desc"></div>
+            </div>
             <div class="bg-field"><label>اسم اللاعب الأول</label><input id="bg-r1" maxlength="14"></div>
-            <div class="bg-field"><label>اسم اللاعب الثاني</label><input id="bg-r2" maxlength="14"></div>
+            <div class="bg-field bg-f2"><label>اسم اللاعب الثاني</label><input id="bg-r2" maxlength="14"></div>
             <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:#bbb;font-size:13px;cursor:pointer">
                 <input type="checkbox" id="bg-r-reset" style="width:auto"> تصفير نتيجة الفوز لكلا اللاعبين
             </label>
@@ -283,8 +358,11 @@ export class GameUI {
             <button class="bg-secondary" id="bg-r-cancel">رجوع</button>
         </div></div>`);
 
+        this._roundRefresh = this._wireModes(this.round, this._roundState);
+
         const go = () => {
             const g = this.game;
+            g.setMode(this._roundState.mode, this._roundState.level);
             const n1 = this.round.querySelector('#bg-r1').value.trim() || g.players[0].name;
             const n2 = this.round.querySelector('#bg-r2').value.trim() || g.players[1].name;
             g.setNames([n1, n2]);
@@ -307,6 +385,9 @@ export class GameUI {
     openRoundDialog({ cancelling }) {
         this._roundKeepBreaker = cancelling;
         const g = this.game;
+        this._roundState.mode  = g.mode;
+        this._roundState.level = g.botLevel;
+        this._roundRefresh();
         this.round.querySelector('#bg-r1').value = g.players[0].name;
         this.round.querySelector('#bg-r2').value = g.players[1].name;
         this.round.querySelector('#bg-r-reset').checked = false;
@@ -350,6 +431,7 @@ export class GameUI {
             const c = this.cards[i];
             c.classList.toggle('active', g.current === i && g.phase !== 'menu' && g.phase !== 'gameover');
             c.querySelector('.bg-name').textContent = p.name;
+            c.querySelector('.bg-avatar').textContent = (g.mode === 'bot' && i === 1) ? '🤖' : (i + 1);
             c.querySelector('.bg-wins-n').textContent = p.wins;
             c.querySelector('.bg-group-badge').textContent = p.group ? GROUP_LABEL[p.group] : 'طاولة مفتوحة';
             const left = c.querySelector('.bg-left');
