@@ -115,22 +115,41 @@ export class BotPlayer {
         cb.mesh.position.set(spot.x, cb.initialY, spot.z);
     }
 
+    /**
+     * اختيار مكان البيضاء بعد الفاول: لازم يكون قريب من كرة بيقدر يسقطها بالجيب بضربة سهلة
+     * (كرة قانونية + جيب مفتوح + مسار نظيف + زاوية صغيرة)، مو بزاوية عشوائية.
+     */
     _chooseHandSpot() {
         const g = this.game;
-        const balls = g.ballManager.getBalls().filter(b => !b.isCueBall && !b.inPocket);
+        const balls = g.ballManager.getBalls()
+            .filter(b => !b.isCueBall && !b.inPocket)
+            .map(b => ({ x: b.mesh.position.x, z: b.mesh.position.z, number: b.number, group: b.group, ref: b }));
+
         const spots = [];
-        for (let x = -1.9; x <= 1.9; x += 0.19) {
-            for (let z = -0.9; z <= 0.9; z += 0.15) {
+        for (let x = -1.9; x <= 1.9; x += 0.12) {
+            for (let z = -0.9; z <= 0.9; z += 0.12) {
                 if (!g._isValidSpot(x, z)) continue;
-                const cands = this._genCandidates({ x, z }, balls, 1);
-                spots.push({ x, z, geo: cands.length ? cands[0].geo : -1 });
+                const cands = this._genCandidates({ x, z }, balls, 3);
+                if (!cands.length) continue;
+                // أفضل ضربة + ضربة ثانية احتياطية (خيارات أكتر = وضعية أحسن)
+                let score = cands[0].geo + 0.35 * (cands[1] ? cands[1].geo : 0);
+                // نفضّل مسافة قريبة معقولة من الكرة (مو ملاصقة ولا بعيدة)
+                const d = Math.hypot(cands[0].target.x - x, cands[0].target.z - z);
+                score -= 0.25 * Math.abs(d - 0.8);
+                spots.push({ x, z, score });
             }
         }
-        if (!spots.length) return g._findFreeSpot(0, 0);
-        spots.sort((a, b) => b.geo - a.geo);
-        const pick = this.level === 'hard' ? 0 : this.level === 'medium'
-            ? Math.floor(Math.random() * Math.min(3, spots.length))
-            : Math.floor(Math.random() * Math.min(10, spots.length));
+        if (!spots.length) {                                   // ما في ضربة مباشرة: حط البيضاء بنص الطاولة
+            let best = null;
+            for (let x = -1.2; x <= 1.2; x += 0.2) for (let z = -0.6; z <= 0.6; z += 0.2) {
+                if (!g._isValidSpot(x, z)) continue;
+                const d = Math.hypot(x, z);
+                if (!best || d < best.d) best = { x, z, d };
+            }
+            return best || g._findFreeSpot(0, 0);
+        }
+        spots.sort((a, b) => b.score - a.score);
+        const pick = this.level === 'easy' ? Math.floor(Math.random() * Math.min(3, spots.length)) : 0;
         return spots[pick];
     }
 
